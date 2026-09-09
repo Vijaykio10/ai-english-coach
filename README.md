@@ -1,104 +1,219 @@
 # AI English Coach Pro 🎙️
 
-An AI-powered English speaking practice assistant that combines **voice input, speech-to-text, conversational AI, fluency scoring, and text-to-speech** in a Streamlit application.
+> A voice-first English speaking practice application combining **speech recognition, a local LLM, feedback generation, fluency scoring, text-to-speech, and session analytics** in one lightweight Streamlit app.
 
-## ✨ Features
+## 🎯 Problem
 
-- 🎤 Voice input through the browser
-- 📝 Speech-to-text transcription with OpenAI Whisper
-- 🤖 Local conversational AI using Ollama + Mistral 7B
-- 📚 Beginner, Intermediate, and Advanced practice levels
-- 💼 Practice and Interview modes
-- ✍️ Grammar correction and improvement tips
-- 📊 Fluency scoring and practice metrics
-- 🔊 Text-to-speech responses with gTTS
-- 📁 Exportable JSON practice reports
-- 🔄 Conversation reset and session tracking
+English learners can practice grammar with static exercises, but speaking practice needs an interactive feedback loop: **speak → understand → respond → correct → practice again**.
 
-## 🧠 How It Works
+This project explores that loop with an AI assistant that can accept either voice or text and return structured coaching feedback.
+
+## 💡 Solution
+
+AI English Coach Pro provides two practice modes:
+
+- **Practice** — everyday English conversation and correction
+- **Interview** — job-interview style speaking practice
+
+The learner can choose **Beginner, Intermediate, or Advanced** difficulty. Each interaction produces a corrected sentence, a natural response, an improvement tip, a practice question, and a fluency score.
+
+## 🏗️ Architecture
 
 ```text
-Voice / Text Input
-       ↓
-   Whisper STT
-       ↓
-Conversation + Context
-       ↓
- Ollama / Mistral 7B
-       ↓
-Correction + Fluency Score
-       ↓
-     gTTS
-       ↓
- Spoken AI Response
+                 ┌─────────────────────┐
+                 │   Streamlit UI      │
+                 │ Voice / Text Input  │
+                 └──────────┬──────────┘
+                            │
+                 ┌──────────▼──────────┐
+                 │   Input Processing  │
+                 │                     │
+                 │ Voice → Whisper STT │
+                 │ Text  → Direct      │
+                 └──────────┬──────────┘
+                            │
+                 ┌──────────▼──────────┐
+                 │ Conversation Layer │
+                 │ Session + Context  │
+                 └──────────┬──────────┘
+                            │
+                 ┌──────────▼──────────┐
+                 │  Ollama + Mistral 7B│
+                 │   Local LLM         │
+                 └──────────┬──────────┘
+                            │
+             ┌──────────────┼──────────────┐
+             │              │              │
+        Correction      Fluency        Practice
+        + Response       Score           Prompt
+             │              │              │
+             └──────────────┼──────────────┘
+                            │
+                 ┌──────────▼──────────┐
+                 │      gTTS           │
+                 │ Spoken Response     │
+                 └─────────────────────┘
+
+          Session history → Dashboard → JSON Export
 ```
+
+## ✨ Key Features
+
+- 🎤 Browser-based voice recording
+- 📝 Speech-to-text with OpenAI Whisper
+- 🤖 Local conversational AI with Ollama + Mistral 7B
+- 📚 Beginner, Intermediate, and Advanced levels
+- 💼 Practice and Interview modes
+- ✍️ Structured grammar and vocabulary feedback
+- 📊 Fluency scoring with session-level metrics
+- 🔊 Text-to-speech responses with gTTS
+- 📁 JSON export of practice history
+- 🔄 Conversation reset and session state management
+
+## 🔄 Core Interaction Flow
+
+```text
+User speaks or types
+        ↓
+Convert voice to text (Whisper)
+        ↓
+Add conversation context
+        ↓
+Generate coaching response (Mistral 7B)
+        ↓
+Extract / calculate fluency score
+        ↓
+Store session metrics
+        ↓
+Speak the response (gTTS)
+```
+
+## 🧠 Engineering Highlights
+
+### Conversation state
+
+Streamlit session state is used to maintain messages, practice turns, fluency scores, and interaction history during a session.
+
+### Structured AI responses
+
+The system prompt asks the model to consistently return four coaching components:
+
+1. Corrected Sentence
+2. Natural Response
+3. Improvement Tip
+4. Practice Question
+
+A fluency score is also requested and extracted programmatically.
+
+### Score fallback
+
+If the LLM does not return a valid score, the application applies a lightweight fallback scoring function so the dashboard can continue operating.
+
+### Local LLM inference
+
+Ollama runs the conversational model locally, making the project useful as an example of integrating an LLM without building the application around a hosted LLM API.
+
+### Resource management
+
+Whisper is loaded with Streamlit's resource caching, while temporary audio files are cleaned up after transcription and text-to-speech processing.
 
 ## 🛠️ Tech Stack
 
-- **Python**
-- **Streamlit** — application UI
-- **OpenAI Whisper** — speech recognition
-- **Ollama** — local LLM runtime
-- **Mistral 7B** — conversational model
-- **gTTS** — text-to-speech
-- **streamlit-mic-recorder** — browser voice input
+| Layer | Technology |
+|---|---|
+| UI | Streamlit |
+| Language | Python |
+| Speech-to-Text | OpenAI Whisper |
+| LLM Runtime | Ollama |
+| LLM | Mistral 7B |
+| Text-to-Speech | gTTS |
+| Voice Input | streamlit-mic-recorder |
+| Session Data | Streamlit Session State |
+| Export | JSON |
 
 ## 🚀 Getting Started
 
-### 1. Clone the repository
+### Prerequisites
+
+- Python 3.x
+- Ollama
+- Mistral 7B model
+- A microphone for voice practice
+
+### 1. Clone
 
 ```bash
 git clone https://github.com/Vijaykio10/ai-english-coach.git
 cd ai-english-coach
 ```
 
-### 2. Install dependencies
+### 2. Install Python dependencies
 
 ```bash
 pip install -r requirements.txt
 ```
 
-### 3. Install and run Ollama
-
-Make sure Ollama is installed and the Mistral model is available:
+### 3. Download the local LLM
 
 ```bash
 ollama pull mistral:7b
 ```
 
-Keep Ollama running while using the application.
+Make sure the Ollama service is running.
 
-### 4. Start the application
+### 4. Launch
 
 ```bash
 streamlit run app.py
 ```
 
-## 🎯 Practice Modes
+Open the local Streamlit URL shown in your terminal.
 
-| Mode | Purpose |
-|---|---|
-| Practice | Everyday English speaking practice and feedback |
-| Interview | Job-interview style speaking practice |
+## 📊 Session Analytics
 
-The application also adapts feedback to three levels: **Beginner, Intermediate, and Advanced**.
+The application tracks:
 
-## 📊 Session Tracking
+- Total practice turns
+- Average fluency
+- Latest fluency score
+- Conversation history
+- Timestamped interaction records
 
-The app tracks practice turns, fluency scores, average fluency, and conversation history during a session. Practice history can be exported as a JSON report.
+The session can be exported as a JSON report from the sidebar.
 
-## 🔐 Privacy-Oriented Design
+## ⚠️ Current Limitations
 
-The conversational model runs locally through Ollama, avoiding the need to send conversation prompts to a hosted LLM API. Speech recognition and text-to-speech behavior depend on the libraries/services used by the application.
+This is a portfolio/learning project rather than a production language-assessment system.
 
-## 📌 Project Focus
+- The fallback fluency score is intentionally simple and should not be treated as a validated language assessment.
+- LLM-generated feedback can be imperfect.
+- Whisper and local Mistral inference can require significant CPU/RAM depending on the machine.
+- gTTS may require network connectivity.
+- Session analytics are maintained in Streamlit session state rather than a persistent database.
 
-This project demonstrates how a lightweight Python application can combine **LLMs + speech AI + interactive UI + session analytics** into a practical end-user product.
+## 🔮 Possible Next Steps
+
+- Persistent user profiles and progress history
+- More robust pronunciation analysis
+- Better rubric-based fluency evaluation
+- Persistent database storage
+- Authentication and multi-user support
+- Automated evaluation tests for coaching responses
+- Containerized deployment
+- Optional cloud LLM provider support
+
+## 📌 What This Project Demonstrates
+
+This project is intentionally more than a chatbot UI. It demonstrates how to combine several AI capabilities into an end-to-end application:
+
+**Speech AI → LLM → Structured feedback → Scoring → TTS → Analytics**
+
+It is a practical example of building an AI feature as a complete user workflow rather than exposing a model through a single prompt.
 
 ## 👨‍💻 Author
 
-**Vijaya Ragunath**
+**Vijaya Ragunath** — M.Sc. Applied Data Science | AI/ML | Generative AI
 
-- GitHub: https://github.com/Vijaykio10
+- GitHub: https://github.com/VijayaKio10
 - LinkedIn: https://www.linkedin.com/in/vijayaragunath
 - Portfolio: https://vijaya-portfolio-seven.vercel.app/
