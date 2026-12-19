@@ -217,3 +217,15 @@ It is a practical example of building an AI feature as a complete user workflow 
 - GitHub: https://github.com/VijayaKio10
 - LinkedIn: https://www.linkedin.com/in/vijayaragunath
 - Portfolio: https://vijaya-portfolio-seven.vercel.app/
+
+## Testing and contributing
+
+Run `python -m unittest -v test_coach` from the repository root. These tests use simulated services and require only Python. They check conversation history, failed model calls and audio playback. Test real microphone input, local inference and playback separately before a release.
+
+To report a bug, open a GitHub issue with your OS, Python version, practice mode, steps to reproduce, expected result and actual result. Use a fictional example. Keep recordings, personal transcripts and credentials private.
+
+For a pull request, describe the problem and include a regression test when possible.
+
+## License
+
+The original project code is available under the [MIT License](LICENSE). Third-party models, libraries and services have their own terms.
