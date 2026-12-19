@@ -3,6 +3,7 @@ import ollama
 from streamlit_mic_recorder import mic_recorder
 from gtts import gTTS
 import whisper
+from io import BytesIO
 import tempfile
 import datetime
 import json
@@ -124,8 +125,9 @@ def generate_response(user_input):
     try:
         response = ollama.chat(model="mistral:7b", messages=messages)
         reply = response["message"]["content"]
-    except Exception as e:
-        reply = f"⚠️ Error connecting to Ollama: {e}\n\nPlease ensure Ollama is running and the model 'mistral:7b' is available."
+    except Exception:
+        st.error("Unable to reach Ollama. Check that mistral:7b is available and retry.")
+        return None
 
     # Try to get fluency score from AI response
     score = extract_fluency_score(reply)
@@ -175,11 +177,9 @@ def speak(text):
 
     try:
         tts = gTTS(natural_part)
-        with tempfile.NamedTemporaryFile(delete=False, suffix=".mp3") as fp:
-            tts.save(fp.name)
-            audio_bytes = open(fp.name, "rb").read()
-        st.audio(audio_bytes, format="audio/mp3")
-        os.unlink(fp.name)  # Clean up temp file
+        audio = BytesIO()
+        tts.write_to_fp(audio)
+        st.audio(audio.getvalue(), format="audio/mp3")
     except Exception as e:
         st.warning(f"Text-to-speech failed: {e}")
 
@@ -230,10 +230,12 @@ def handle_input(user_input):
     # Display user message
     with st.chat_message("user"):
         st.write(user_input)
-    st.session_state.messages.append({"role": "user", "content": user_input})
 
     # Generate and display assistant response
     reply = generate_response(user_input)
+    if reply is None:
+        return
+    st.session_state.messages.append({"role": "user", "content": user_input})
     with st.chat_message("assistant"):
         st.write(reply)
     st.session_state.messages.append({"role": "assistant", "content": reply})
