@@ -15,7 +15,7 @@ AI English Coach Pro provides two practice modes:
 - **Practice** — everyday English conversation and correction
 - **Interview** — job-interview style speaking practice
 
-The learner can choose **Beginner, Intermediate, or Advanced** difficulty. Each interaction produces a corrected sentence, a natural response, an improvement tip, a practice question, and a fluency score.
+The learner can choose **Beginner, Intermediate, or Advanced** difficulty. Each interaction produces a corrected sentence, a natural response, an improvement tip, a practice question, and, when available, a fluency score.
 
 ## 🏗️ Architecture
 
@@ -81,7 +81,7 @@ Add conversation context
         ↓
 Generate coaching response (Mistral 7B)
         ↓
-Extract / calculate fluency score
+Extract optional fluency score
         ↓
 Store session metrics
         ↓
@@ -105,9 +105,9 @@ The system prompt asks the model to consistently return four coaching components
 
 A fluency score is also requested and extracted programmatically.
 
-### Score fallback
+### Missing scores
 
-If the LLM does not return a valid score, the application applies a lightweight fallback scoring function so the dashboard can continue operating.
+Only scores from 0 to 10 count toward the average. If the model omits a score or returns an invalid one, the export records `null`. A failed model call does not count as a turn.
 
 ### Local LLM inference
 
@@ -115,7 +115,7 @@ Ollama runs the conversational model locally, making the project useful as an ex
 
 ### Resource management
 
-Whisper is loaded with Streamlit's resource caching, while temporary audio files are cleaned up after transcription and text-to-speech processing.
+Whisper loads on the first recording. Each recording is processed once. The app removes the temporary WAV after transcription and plays synthesised audio from memory.
 
 ## 🛠️ Tech Stack
 
@@ -135,10 +135,10 @@ Whisper is loaded with Streamlit's resource caching, while temporary audio files
 
 ### Prerequisites
 
-- Python 3.x
+- Python 3.12 (tested)
 - Ollama
 - Mistral 7B model
-- A microphone for voice practice
+- A microphone and FFmpeg on your PATH for voice practice
 
 ### 1. Clone
 
@@ -185,10 +185,10 @@ The session can be exported as a JSON report from the sidebar.
 
 This is a portfolio/learning project rather than a production language-assessment system.
 
-- The fallback fluency score is intentionally simple and should not be treated as a validated language assessment.
+- Scores reflect model feedback on text, not a validated measure of pronunciation or speaking ability.
 - LLM-generated feedback can be imperfect.
 - Whisper and local Mistral inference can require significant CPU/RAM depending on the machine.
-- gTTS may require network connectivity.
+- Read-aloud is off by default. Enabling it sends reply text to Google via gTTS. Keep downloaded JSON reports private.
 - Session analytics are maintained in Streamlit session state rather than a persistent database.
 
 ## 🔮 Possible Next Steps
@@ -218,7 +218,13 @@ It is a practical example of building an AI feature as a complete user workflow 
 - LinkedIn: https://www.linkedin.com/in/vijayaragunath
 - Portfolio: https://vijaya-portfolio-seven.vercel.app/
 
+## Try your first conversation
+
+Start Ollama and run the app. Choose **Practice**, type “I went to the library yesterday,” and check that the turn count increases by one. Switch to **Interview** for job interview prompts. To test speech, record a short sentence and stop. The first recording may trigger a Whisper model download.
+
 ## Testing and contributing
+
+After installing dependencies, run `python smoke.py` to test the Streamlit interface with a simulated Ollama service. To share [feedback](https://github.com/Vijaykio10/ai-english-coach/issues/new), describe the exercise, what helped and one thing you would change.
 
 Run `python -m unittest -v test_coach` from the repository root. These tests use simulated services and require only Python. They check conversation history, failed model calls and audio playback. Test real microphone input, local inference and playback separately before a release.
 

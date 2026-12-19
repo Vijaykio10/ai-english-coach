@@ -2,7 +2,6 @@ import streamlit as st
 import ollama
 from streamlit_mic_recorder import mic_recorder
 from gtts import gTTS
-import whisper
 from io import BytesIO
 import tempfile
 import datetime
@@ -20,9 +19,10 @@ st.set_page_config(page_title="AI English Coach Pro", page_icon="🚀")
 # ------------------------------
 @st.cache_resource
 def load_whisper():
+    import whisper
     return whisper.load_model("base")
 
-whisper_model = load_whisper()
+
 
 # ------------------------------
 # SIDEBAR SETTINGS
@@ -33,6 +33,11 @@ level = st.sidebar.selectbox(
     "Level",
     ["Beginner", "Intermediate", "Advanced"],
     key="level"
+)
+
+read_aloud = st.sidebar.checkbox(
+    "Read replies aloud via Google", value=False,
+    help="Sends reply text to Google for speech synthesis. Leave off for local practice."
 )
 
 mode = st.sidebar.selectbox(
@@ -92,22 +97,13 @@ Rules:
 # EXTRACT FLUENCY SCORE FROM AI RESPONSE
 # ------------------------------
 def extract_fluency_score(text):
-    match = re.search(r"Fluency Score:\s*(\d+(?:\.\d+)?)/10", text, re.IGNORECASE)
+    match = re.search(r"Fluency Score:\s*(\d+(?:\.\d+)?)\s*/\s*10(?![\d.])", text, re.IGNORECASE)
     if match:
-        return float(match.group(1))
+        value = float(match.group(1))
+        if 0 <= value <= 10:
+            return value
     return None
 
-# ------------------------------
-# FALLBACK SCORING (if AI doesn't provide one)
-# ------------------------------
-def fallback_score(user_input):
-    words = user_input.split()
-    length = len(words)
-    grammar_penalty = 0
-    if "yesterday" in user_input and "went" not in user_input:
-        grammar_penalty += 2
-    score = max(3, min(10, length // 2 + 3 - grammar_penalty))
-    return score
 
 # ------------------------------
 # AI RESPONSE GENERATION
@@ -131,15 +127,6 @@ def generate_response(user_input):
 
     # Try to get fluency score from AI response
     score = extract_fluency_score(reply)
-    if score is None:
-        score = fallback_score(user_input)
-        # Append score to reply if missing
-        reply += f"\n\n⭐ Fluency Score: {score}/10"
-    else:
-        # Ensure score is displayed (it might already be in the text)
-        if f"Fluency Score: {score}/10" not in reply:
-            reply += f"\n\n⭐ Fluency Score: {score}/10"
-
     # Log the interaction
     log_entry = {
         "time": str(datetime.datetime.now()),
@@ -148,7 +135,8 @@ def generate_response(user_input):
         "score": score
     }
     st.session_state.history_log.append(log_entry)
-    st.session_state.fluency_scores.append(score)
+    if score is not None:
+        st.session_state.fluency_scores.append(score)
     st.session_state.turn_count += 1
 
     return reply
@@ -179,7 +167,7 @@ def speak(text):
         tts = gTTS(natural_part)
         audio = BytesIO()
         tts.write_to_fp(audio)
-        st.audio(audio.getvalue(), format="audio/mp3")
+        st.audio(audio.getvalue(), format="audio/mpeg")
     except Exception as e:
         st.warning(f"Text-to-speech failed: {e}")
 
@@ -204,6 +192,8 @@ if "voice_text" not in st.session_state:
 voice = mic_recorder(
     start_prompt="🎤 Speak",
     stop_prompt="Stop",
+    just_once=True,
+    format="wav",
     key="rec"
 )
 
@@ -213,7 +203,7 @@ if voice and voice["bytes"]:
         audio_path = f.name
 
     try:
-        result = whisper_model.transcribe(audio_path)
+        result = load_whisper().transcribe(audio_path)
         st.session_state.voice_text = result["text"]
     except Exception as e:
         st.error(f"Speech recognition failed: {e}")
@@ -241,7 +231,8 @@ def handle_input(user_input):
     st.session_state.messages.append({"role": "assistant", "content": reply})
 
     # Text-to-speech
-    speak(reply)
+    if read_aloud:
+        speak(reply)
 
 # Process voice input
 if st.session_state.voice_text:
@@ -264,18 +255,18 @@ if st.session_state.fluency_scores:
     avg_fluency = sum(st.session_state.fluency_scores) / len(st.session_state.fluency_scores)
     st.sidebar.metric("Avg Fluency", round(avg_fluency, 1))
     last_score = st.session_state.fluency_scores[-1]
-    st.sidebar.metric("Last Fluency", round(last_score, 1))
+    st.sidebar.metric("Last scored turn", round(last_score, 1))
 
 # ------------------------------
 # EXPORT REPORT
 # ------------------------------
 st.sidebar.title("📁 Export")
 
-if st.sidebar.button("Download Report"):
-    avg = sum(st.session_state.fluency_scores) / len(st.session_state.fluency_scores) if st.session_state.fluency_scores else 0
+if st.session_state.history_log:
+    avg = sum(st.session_state.fluency_scores) / len(st.session_state.fluency_scores) if st.session_state.fluency_scores else None
     report = {
         "total_turns": st.session_state.turn_count,
-        "average_fluency": round(avg, 2),
+        "average_fluency": round(avg, 2) if avg is not None else None,
         "history": st.session_state.history_log
     }
     report_json = json.dumps(report, indent=4)
